@@ -1,3 +1,4 @@
+import asyncio
 from typing import Dict, Tuple, TYPE_CHECKING
 from pathlib import Path
 import os
@@ -69,7 +70,8 @@ class NV200Device(PiezoDeviceBase):
         "notchf",
         "notchon",
         "notchb",
-        "acmeasure"
+        "acmeasure",
+        "hysen",
     }
     _help_dict: dict[str, str] = {
         # General Commands
@@ -117,6 +119,8 @@ class NV200Device(PiezoDeviceBase):
         "notchb": "Notch filter bandwidth (-3dB) (1 to 10000 Hz; max = 2 * notchf)",
         "poslpon": "Enable/disable position lowpass filter (0=off, 1=on)",
         "poslpf": "Position lowpass cutoff frequency (1 to 10000 Hz)",
+        "hysen": "Enable/disable hysteresis compensation (0=off, 1=on)",
+        "hysrun": "Manually start/stop hysteresis identification routine (0=stop, 1=start)",
 
         # Arbitrary Waveform Generator
         "grun": "Start/stop AWG (0=stop, 1=start)",
@@ -759,6 +763,52 @@ class NV200Device(PiezoDeviceBase):
         async with self.lock:
             await self.write_value("sr", slew_rate)
 
+    async def set_hysteresis_compensation(self, enable: bool):
+        """
+        Enables or disables hysteresis compensation for the actuator.
+        """
+        await self.write_value("hysen", int(enable))
+
+    
+    async def get_hysteresis_compensation(self) -> bool:
+        """
+        Retrieves the current state of hysteresis compensation for the actuator.
+        Returns True if hysteresis compensation is enabled, False otherwise.
+        """
+        return await self.read_int_value('hysen') == 1
+
+
+    async def start_hysteresis_identification(self):
+        """
+        Starts the hysteresis identification routine for the actuator.
+        The routine will run until it is stopped or completed.
+        """
+        await self.write_value("hysrun", 1)
+
+
+    async def stop_hysteresis_identification(self):
+        """
+        Stops the hysteresis identification routine for the actuator.
+        """
+        await self.write_value("hysrun", 0)
+
+
+    async def is_hysteresis_identification_running(self) -> bool:
+        """
+        Checks if the hysteresis identification routine is currently running.
+        Returns True if the routine is running, False otherwise.
+        """
+        return await self.read_int_value('hysrun') == 1
+    
+    
+    async def await_hysteresis_identification_completion(self):
+        """
+        Waits for the hysteresis identification routine to complete.
+        This method will block until the routine is no longer running.
+        """
+        while await self.is_hysteresis_identification_running():
+            await asyncio.sleep(0.2)  # Check every 0.2 seconds
+
 
     async def default_actuator_export_filename(self) -> str:
         """
@@ -791,7 +841,8 @@ class NV200Device(PiezoDeviceBase):
             "notchon",
             "poslpon",
             "poslpf",
-            "pcf"
+            "pcf",
+            "hysen"
         ]
         return await self.backup_parameters(export_keys)
 
@@ -853,6 +904,7 @@ class NV200Device(PiezoDeviceBase):
             "poslpon",
             "poslpf",
             "pcf",
+            "hysen"
         }
 
         file = DeviceParamFile.read(Path(filepath), allowed_keys=import_keys)

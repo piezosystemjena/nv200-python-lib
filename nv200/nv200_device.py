@@ -809,6 +809,43 @@ class NV200Device(PiezoDeviceBase):
         while await self.is_hysteresis_identification_running():
             await asyncio.sleep(0.2)  # Check every 0.2 seconds
 
+    async def is_hysteresis_compensation_available(self) -> bool:
+        """
+        Checks if hysteresis compensation is available for the actuator.
+        Returns True if the actuator has a position sensor and the controller is running 
+        the required firmware version, False otherwise.
+        """
+        # First check if the actuator has a position sensor
+        if not await self.has_position_sensor():
+            return False
+        
+        # Next, check if the controller is running the required firmware version for hysteresis compensation
+        fw_version = await self.get_fw_version()
+        
+        required_version = (1, 2, 0)
+        
+        if fw_version < required_version:
+            return False
+        
+        return True
+
+    async def can_enable_hysteresis_compensation(self) -> bool:
+        """
+        Checks if hysteresis compensation can be enabled for the actuator.
+        Returns True if actuator has a position sensor and no error is present, False otherwise.
+        """
+        # First, check if hysteresis compensation is even available
+        if not await self.is_hysteresis_compensation_available():
+            return False
+        
+        # Next, check if there is any hysteresis compensation error in the status register
+        status_reg = await self.get_status_register()
+
+        if status_reg.has_flag(StatusFlags.HYS_COMPENSATION_ERROR):
+            return False
+        
+        return True
+
 
     async def default_actuator_export_filename(self) -> str:
         """
@@ -951,3 +988,23 @@ class NV200Device(PiezoDeviceBase):
             CtrlMode: The current control mode.
         """
         return CtrlMode(await self.read_int_value('ctrlmode'))
+    
+    async def get_fw_version_str(self) -> str:
+        """
+        Retrieves the firmware version of the device.
+
+        Returns:
+            str: The firmware version as a string.
+        """
+        return await self.read_string_value('rgver')
+
+    async def get_fw_version(self) -> Tuple[int, int, int]:
+        """
+        Retrieves the firmware version of the device as a tuple of integers.
+
+        Returns:
+            Tuple[int, int, int]: The firmware version as (major, minor, patch).
+        """
+        version_str = await self.get_fw_version_str()
+        return tuple(map(int, version_str.split('.')))
+    

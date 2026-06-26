@@ -195,6 +195,7 @@ class StatusFlags(IntFlag):
     NOTCH_FILTER_ON = 1 << 5
     SIGNAL_PROCESSING_ACTIVE = 1 << 7
     AMPLIFIER_CHANNELS_BRIDGED = 1 << 8
+    HYS_COMPENSATION_ERROR = 1 << 9
     TEMPERATURE_TOO_HIGH = 1 << 10
     ACTUATOR_ERROR = 1 << 11
     HARDWARE_ERROR = 1 << 12
@@ -307,20 +308,23 @@ class StatusRegister:
         
         :return: A formatted string showing the status register details.
         """
-        return (f"StatusRegister(value={self.value:#06x}):\n"
-                f"\tActuator Connected={self.has_flag(StatusFlags.ACTUATOR_CONNECTED)}\n"
-                f"\tSensor={StatusFlags.get_sensor_type(self.value)}\n"
-                f"\tClosed Loop Mode={self.has_flag(StatusFlags.CLOSED_LOOP_MODE)}\n"
-                f"\tLow Pass Filter={self.has_flag(StatusFlags.LOW_PASS_FILTER_ON)}\n"
-                f"\tNotch Filter={self.has_flag(StatusFlags.NOTCH_FILTER_ON)}\n"
-                f"\tSignal Processing={self.has_flag(StatusFlags.SIGNAL_PROCESSING_ACTIVE)}\n"
-                f"\tBridged Amplifier={self.has_flag(StatusFlags.AMPLIFIER_CHANNELS_BRIDGED)}\n"
-                f"\tTemp High={self.has_flag(StatusFlags.TEMPERATURE_TOO_HIGH)}\n"
-                f"\tActuator Error={self.has_flag(StatusFlags.ACTUATOR_ERROR)}\n"
-                f"\tHardware Error={self.has_flag(StatusFlags.HARDWARE_ERROR)}\n"
-                f"\tI2C Error={self.has_flag(StatusFlags.I2C_ERROR)}\n"
-                f"\tLower Limit Reached={self.has_flag(StatusFlags.LOWER_CONTROL_LIMIT_REACHED)}\n"
-                f"\tUpper Limit Reached={self.has_flag(StatusFlags.UPPER_CONTROL_LIMIT_REACHED)}")
+        return (
+            f"StatusRegister(value={self.value:#06x}):\n"
+            f"\tActuator Connected={self.has_flag(StatusFlags.ACTUATOR_CONNECTED)}\n"
+            f"\tSensor={StatusFlags.get_sensor_type(self.value)}\n"
+            f"\tClosed Loop Mode={self.has_flag(StatusFlags.CLOSED_LOOP_MODE)}\n"
+            f"\tLow Pass Filter={self.has_flag(StatusFlags.LOW_PASS_FILTER_ON)}\n"
+            f"\tNotch Filter={self.has_flag(StatusFlags.NOTCH_FILTER_ON)}\n"
+            f"\tSignal Processing={self.has_flag(StatusFlags.SIGNAL_PROCESSING_ACTIVE)}\n"
+            f"\tBridged Amplifier={self.has_flag(StatusFlags.AMPLIFIER_CHANNELS_BRIDGED)}\n"
+            f"\tHysteresis Compensation Error={self.has_flag(StatusFlags.HYS_COMPENSATION_ERROR)}\n"
+            f"\tTemp High={self.has_flag(StatusFlags.TEMPERATURE_TOO_HIGH)}\n"
+            f"\tActuator Error={self.has_flag(StatusFlags.ACTUATOR_ERROR)}\n"
+            f"\tHardware Error={self.has_flag(StatusFlags.HARDWARE_ERROR)}\n"
+            f"\tI2C Error={self.has_flag(StatusFlags.I2C_ERROR)}\n"
+            f"\tLower Limit Reached={self.has_flag(StatusFlags.LOWER_CONTROL_LIMIT_REACHED)}\n"
+            f"\tUpper Limit Reached={self.has_flag(StatusFlags.UPPER_CONTROL_LIMIT_REACHED)}\n"
+        )
 
 
 class DeviceError(Exception):

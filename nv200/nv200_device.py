@@ -72,6 +72,7 @@ class NV200Device(PiezoDeviceBase):
         "notchb",
         "acmeasure",
         "hysen",
+        "rgver",
     }
     _help_dict: dict[str, str] = {
         # General Commands
@@ -809,9 +810,9 @@ class NV200Device(PiezoDeviceBase):
         while await self.is_hysteresis_identification_running():
             await asyncio.sleep(0.2)  # Check every 0.2 seconds
 
-    async def is_hysteresis_compensation_available(self) -> bool:
+    async def is_hysteresis_compensation_supported(self) -> bool:
         """
-        Checks if hysteresis compensation is available for the actuator.
+        Checks if hysteresis compensation is supported for the actuator.
         Returns True if the actuator has a position sensor and the controller is running 
         the required firmware version, False otherwise.
         """
@@ -834,8 +835,8 @@ class NV200Device(PiezoDeviceBase):
         Checks if hysteresis compensation can be enabled for the actuator.
         Returns True if actuator has a position sensor and no error is present, False otherwise.
         """
-        # First, check if hysteresis compensation is even available
-        if not await self.is_hysteresis_compensation_available():
+        # First, check if hysteresis compensation is even supported
+        if not await self.is_hysteresis_compensation_supported():
             return False
         
         # Next, check if there is any hysteresis compensation error in the status register

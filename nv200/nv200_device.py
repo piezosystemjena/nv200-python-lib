@@ -21,7 +21,8 @@ from nv200.shared_types import (
     PostionSensorType,
     TriggerInFunction,
     TriggerOutEdge,
-    TriggerOutSource
+    TriggerOutSource,
+    HysteresisCompensationAvailability,
 )
 from nv200.telnet_protocol import TelnetProtocol
 from nv200.serial_protocol import SerialProtocol
@@ -809,16 +810,15 @@ class NV200Device(PiezoDeviceBase):
         """
         while await self.is_hysteresis_identification_running():
             await asyncio.sleep(0.2)  # Check every 0.2 seconds
+    
 
-    async def is_hysteresis_compensation_supported(self) -> bool:
+    async def get_hysteresis_compensation_availability(self) -> HysteresisCompensationAvailability:
         """
-        Checks if hysteresis compensation is supported for the actuator.
-        Returns True if the actuator has a position sensor and the controller is running 
-        the required firmware version, False otherwise.
+        Checks the availability of hysteresis compensation for the actuator.
         """
         # First check if the actuator has a position sensor
         if not await self.has_position_sensor():
-            return False
+            return HysteresisCompensationAvailability.NO_POSITION_SENSOR
         
         # Next, check if the controller is running the required firmware version for hysteresis compensation
         fw_version = await self.get_fw_version()
@@ -826,26 +826,15 @@ class NV200Device(PiezoDeviceBase):
         required_version = (1, 2, 0)
         
         if fw_version < required_version:
-            return False
-        
-        return True
-
-    async def can_enable_hysteresis_compensation(self) -> bool:
-        """
-        Checks if hysteresis compensation can be enabled for the actuator.
-        Returns True if actuator has a position sensor and no error is present, False otherwise.
-        """
-        # First, check if hysteresis compensation is even supported
-        if not await self.is_hysteresis_compensation_supported():
-            return False
+            return HysteresisCompensationAvailability.INVALID_FW_VERSION
         
         # Next, check if there is any hysteresis compensation error in the status register
         status_reg = await self.get_status_register()
-
         if status_reg.has_flag(StatusFlags.HYS_COMPENSATION_ERROR):
-            return False
+            return HysteresisCompensationAvailability.IDENTIFICATION_ERROR
         
-        return True
+        # Else, all good, hysteresis compensation is available
+        return HysteresisCompensationAvailability.AVAILABLE
 
 
     async def default_actuator_export_filename(self) -> str:

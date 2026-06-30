@@ -132,6 +132,25 @@ class CtrlMode(Enum):
     """ILC Feedback Mode: Combines feedback with learned feedforward for improved performance."""
 
 
+class HysteresisCompensationAvailability(Enum):
+    """
+    Enumeration for Hysteresis Compensation Availability.
+    Defines the availability status of hysteresis compensation in the actuator.
+    """
+    
+    AVAILABLE = 0
+    """Hysteresis compensation is supported and can be enabled."""
+
+    IDENTIFICATION_ERROR = 1
+    """Hysteresis compensation is supported but an identification error occurred."""
+
+    INVALID_FW_VERSION = 2
+    """Hysteresis compensation is not supported due to an invalid firmware version."""
+
+    NO_POSITION_SENSOR = 3
+    """Hysteresis compensation is not supported because no position sensor is available."""
+
+
 class ErrorCode(Enum):
     """
     ErrorCode(Enum):

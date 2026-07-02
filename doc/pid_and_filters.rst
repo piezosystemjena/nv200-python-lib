@@ -159,7 +159,9 @@ When hysteresis compensation is already enabled, the identification routine will
 
 .. note::
 
-   Hysteresis compensation requires actuator support, a position sensor, and a compatible firmware version. If the identification routine reports an error, check the device status before enabling the feature for normal operation.
+   Hysteresis compensation requires a position sensor and a compatible firmware version (1.2.0 or higher). 
+   If the identification routine reports an error, try rerunning the identification routine. If the issue persists, 
+   please contact piezosystem jena support for assistance.
 
 
 Slew Rate

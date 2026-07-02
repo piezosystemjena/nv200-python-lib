@@ -95,6 +95,73 @@ To adapt the controller properties to your special application please start with
 change the parameters in small steps and, depending on the actuator's reaction, slightly increase the step size.
 If the system begins to oscillate, switch to open loop mode immediately, then reset to stable values again.
 
+Pre controller
+^^^^^^^^^^^^^^^^^^^^^^
+
+The NV200 device provides two pre controller options that can be used to improve motion behavior before the main PID loop reacts:
+
+- **Legacy PCF factors** for position, velocity, and acceleration feed-forward
+- **Hysteresis compensation** for reducing actuator hysteresis effects
+
+
+Legacy PCF Factors
+""""""""""""""""""""
+
+The legacy PCF factors are exposed through the PID controller interface. They define feed-forward amplification factors for the commanded position, velocity, and acceleration components.
+
+You can read or update the factors individually through `NV200Device.pid`:
+
+.. code-block:: python
+
+    device = await connect_to_single_device(NV200Device, TransportType.SERIAL)
+    pid = device.pid
+
+    # Set individual feed-forward factors
+    await pid.set_pcf_gains(position=0.1)
+    await pid.set_pcf_gains(velocity=0.05)
+
+    # Set all factors at once
+    await pid.set_pcf_gains(position=0.1, velocity=0.05, acceleration=0.0)
+
+    # Read back the current factors
+    print(f"PCF gains: {await pid.get_pcf_gains()}")
+
+When only one argument is provided, the remaining factors stay unchanged.
+
+
+Hysteresis Compensation
+"""""""""""""""""""""""
+
+Hysteresis compensation can greatly improve tracking accuracy by reducing the effects of actuator hysteresis. The feature is controlled directly through the device interface.
+
+To use this feature, the NV200 must run firmware version 1.2.0 or higher and the connected actuator must be equipped with a position sensor.
+
+Before enabling it, you can check whether hysteresis compensation is available for the connected actuator:
+
+.. code-block:: python
+
+    device = await connect_to_single_device(NV200Device, TransportType.SERIAL)
+
+    availability = await device.get_hysteresis_compensation_availability()
+    print(f"Hysteresis compensation availability: {availability}")
+
+    await device.set_hysteresis_compensation(True)
+    print(f"Hysteresis compensation enabled: {await device.get_hysteresis_compensation()}")
+
+For supported devices, the library also provides access to the hysteresis identification routine. 
+This should be run at least once before enabling hysteresis compensation. 
+When hysteresis compensation is already enabled, the identification routine will automatically run after regular NV200 softstart.
+
+.. code-block:: python
+
+    await device.start_hysteresis_identification()
+    await device.await_hysteresis_identification_completion()
+
+.. note::
+
+   Hysteresis compensation requires actuator support, a position sensor, and a compatible firmware version. If the identification routine reports an error, check the device status before enabling the feature for normal operation.
+
+
 Slew Rate
 ---------------------------
 

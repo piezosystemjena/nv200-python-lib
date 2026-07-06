@@ -72,6 +72,7 @@ class NV200Device(PiezoDeviceBase):
         "notchon",
         "notchb",
         "acmeasure",
+        "acaxis",
         "hysen",
         "rgver",
     }
@@ -470,7 +471,12 @@ class NV200Device(PiezoDeviceBase):
         detected_device.device_info['actuator_name'] = await self.get_actuator_name()
         detected_device.device_info['actuator_serial'] = await self.get_actuator_serial_number()
 
-    
+        # If supported by firmware, try to get axis as well
+        try:
+            detected_device.device_info['actuator_axis'] = await self.get_actuator_axis()
+        except Exception:
+            pass         
+
     async def set_modulation_source(self, source: ModulationSource):
         """Sets the setpoint modulation source."""
         await self.write_value("modsrc", source.value)
@@ -716,9 +722,32 @@ class NV200Device(PiezoDeviceBase):
     async def get_actuator_name(self) -> str:
         """
         Retrieves the name of the actuator that is connected to the NV200 device.
+
+        If the provided actuator name already contains the axis it will be removed. 
         """
-        return await self.read_string_value('desc')
-    
+        name = await self.read_string_value('desc')
+
+        try:
+            axis = await self.get_actuator_axis()
+        except Exception:
+            axis = None
+
+        if axis and name.endswith(f"-{axis}"):
+            return name[:-(len(axis) + 1)]  # Remove the axis and the preceding dash from the name if it already ends with it
+
+        if axis and name.endswith(f"{axis}"):
+            return name[:-(len(axis))]  # Remove the axis from the name if it already ends with it
+
+        return name
+
+    async def get_actuator_axis(self) -> str:
+        """
+        Retrieves the axis of the actuator that is connected to the NV200 device.
+
+        Only available on FW version 1.2.0 and later.
+        """
+        return await self.read_string_value('acaxis')
+
     async def get_actuator_serial_number(self) -> str:
         """
         Retrieves the serial number of the actuator that is connected to the NV200 device.
@@ -733,6 +762,16 @@ class NV200Device(PiezoDeviceBase):
         """
         name = await self.get_actuator_name()
         serial_number = await self.get_actuator_serial_number()   
+
+        try:
+            # Attempt to get the axis, but handle any exceptions gracefully
+            axis = await self.get_actuator_axis()
+        except Exception:
+            axis = None
+        
+        if axis:
+            return f"{name} ({axis}) #{serial_number}"
+
         return f"{name} #{serial_number}"
     
     async def get_actuator_sensor_type(self) -> PostionSensorType:

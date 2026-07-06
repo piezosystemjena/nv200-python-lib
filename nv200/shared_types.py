@@ -446,6 +446,40 @@ class DetectedDevice:
     device_id: Optional[str] = None  # Unique identifier for the device, if available
     device_info: Dict[str, str] = field(default_factory=dict)
     
+    def _get_device_info_str(device_info: Dict[str, str]) -> str:
+        """
+        Helper method to format the device_info dictionary into a string representation.
+
+        Args:
+            device_info (Dict[str, str]): A dictionary containing additional information about the device.
+
+        Returns:
+            str: A formatted string representation of the device_info dictionary.
+        """
+        if not device_info:
+            return ""
+        
+        name = device_info.get("actuator_name", None)
+        axis = device_info.get("actuator_axis", None)
+        serial = device_info.get("actuator_serial", None)
+
+        output = ""
+
+        if name:
+            output += name
+        
+        if name and axis:
+            output += f" ({axis})"
+
+        if serial and output:
+            output += f" #{serial}"
+
+        if serial and not output:
+            output += f"#{serial}"
+
+        return output
+
+
     def __str__(self):
         """
         Returns a string representation of the transport type, capitalized.
@@ -458,9 +492,9 @@ class DetectedDevice:
             result += f" - {self.device_id}"
 
         if self.device_info:
-            return f"{result} - {self.device_info}"
-        else:
-            return result
+            result += f" - {DetectedDevice._get_device_info_str(self.device_info)}"
+
+        return result
 
     
 

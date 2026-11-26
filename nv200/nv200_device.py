@@ -857,11 +857,7 @@ class NV200Device(PiezoDeviceBase):
         """
         Checks the availability of hysteresis compensation for the device and actuator.
         """
-        # First check if the actuator has a position sensor
-        if not await self.has_position_sensor():
-            return HysteresisCompensationAvailability.NO_POSITION_SENSOR
-        
-        # Next, check if the controller is running the required firmware version for hysteresis compensation
+        # First, check if the controller is running the required firmware version for hysteresis compensation
         fw_version = await self.get_fw_version()
         
         required_version = (1, 2, 0)
@@ -872,6 +868,10 @@ class NV200Device(PiezoDeviceBase):
         # Next, check if the correct license for hysteresis compensation is available
         if not await self.get_licensed_feature_availability(LicensableFeature.HYSTERESIS_COMPENSATION):
             return HysteresisCompensationAvailability.INVALID_LICENSE
+        
+        # If yes, check if the actuator has a position sensor
+        if not await self.has_position_sensor():
+            return HysteresisCompensationAvailability.NO_POSITION_SENSOR
         
         # Next, check if there is any hysteresis compensation error in the status register
         status_reg = await self.get_status_register()

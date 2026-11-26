@@ -6,6 +6,7 @@ import configparser
 from datetime import datetime
 from nv200.device_base import PiezoDeviceBase
 from nv200.shared_types import (
+    LicensableFeature,
     PidLoopMode,
     ModulationSource,
     StatusRegister,
@@ -67,7 +68,7 @@ class NV200Device(PiezoDeviceBase):
         "setlpf",
         "setlpon",
         "poslpf",
-        "poslpon"
+        "poslpon",
         "notchf",
         "notchon",
         "notchb",
@@ -75,6 +76,7 @@ class NV200Device(PiezoDeviceBase):
         "acaxis",
         "hysen",
         "rgver",
+        "licf",
     }
     _help_dict: dict[str, str] = {
         # General Commands
@@ -853,7 +855,7 @@ class NV200Device(PiezoDeviceBase):
 
     async def get_hysteresis_compensation_availability(self) -> HysteresisCompensationAvailability:
         """
-        Checks the availability of hysteresis compensation for the actuator.
+        Checks the availability of hysteresis compensation for the device and actuator.
         """
         # First check if the actuator has a position sensor
         if not await self.has_position_sensor():
@@ -866,6 +868,10 @@ class NV200Device(PiezoDeviceBase):
         
         if fw_version < required_version:
             return HysteresisCompensationAvailability.INVALID_FW_VERSION
+
+        # Next, check if the correct license for hysteresis compensation is available
+        if not await self.get_licensed_feature_availability(LicensableFeature.HYSTERESIS_COMPENSATION):
+            return HysteresisCompensationAvailability.INVALID_LICENSE
         
         # Next, check if there is any hysteresis compensation error in the status register
         status_reg = await self.get_status_register()
@@ -874,6 +880,27 @@ class NV200Device(PiezoDeviceBase):
         
         # Else, all good, hysteresis compensation is available
         return HysteresisCompensationAvailability.AVAILABLE
+
+
+    async def get_licensed_feature_availability(self, feature: LicensableFeature) -> bool:
+        """
+        Checks if the installed device license allows the use of the specified feature.
+
+        Args:
+            feature (LicensableFeature): The feature to check for availability.
+
+        Returns:
+            bool: True if the feature is available, False otherwise.
+        """
+        # Get feature bit array from device
+        feature_bits = await self.read_string_value('licf')
+
+        # For each bit, check if the corresponding feature is enabled in the license
+        for i, bit in enumerate(feature_bits):
+            if i == feature.value and bit == '1':
+                return True
+
+        return False
 
 
     async def default_actuator_export_filename(self) -> str:

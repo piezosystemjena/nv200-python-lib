@@ -150,6 +150,19 @@ class HysteresisCompensationAvailability(Enum):
     NO_POSITION_SENSOR = 3
     """Hysteresis compensation is not supported because no position sensor is available."""
 
+    INVALID_LICENSE = 4
+    """Hysteresis compensation is not supported by the device license."""
+
+
+class LicensableFeature(Enum):
+    """
+    Enumeration for Licensable Features.
+    Defines the features in the device that require a valid license to be used.
+    """
+
+    HYSTERESIS_COMPENSATION = 0
+    """Self optimizing hysteresis compensation feature."""
+
 
 class ErrorCode(Enum):
     """

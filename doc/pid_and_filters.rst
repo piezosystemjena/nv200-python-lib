@@ -134,7 +134,7 @@ Hysteresis Compensation
 
 Hysteresis compensation can greatly improve tracking accuracy by reducing the effects of actuator hysteresis. The feature is controlled directly through the device interface.
 
-To use this feature, the NV200 must run firmware version 1.2.0 or higher and the connected actuator must be equipped with a position sensor.
+To use this feature, the NV200 must run firmware version 1.2.0 or higher, the device must have a valid license installed and the connected actuator must be equipped with a position sensor.
 
 Before enabling it, you can check whether hysteresis compensation is available for the connected actuator:
 

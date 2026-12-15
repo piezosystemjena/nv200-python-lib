@@ -893,7 +893,13 @@ class NV200Device(PiezoDeviceBase):
             bool: True if the feature is available, False otherwise.
         """
         # Get feature bit array from device
-        feature_bits = await self.read_string_value('licf')
+        feature_bits = ""
+
+        try:
+            feature_bits = await self.read_string_value('licf')
+        except Exception:
+            # If feature bits cannot be read, the feature is not available
+            return False
 
         # For each bit, check if the corresponding feature is enabled in the license
         for i, bit in enumerate(feature_bits):

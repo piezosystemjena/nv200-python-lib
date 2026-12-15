@@ -132,26 +132,26 @@ class CtrlMode(Enum):
     """ILC Feedback Mode: Combines feedback with learned feedforward for improved performance."""
 
 
-class HysteresisCompensationAvailability(Enum):
+class TrueTraceAvailability(Enum):
     """
-    Enumeration for Hysteresis Compensation Availability.
+    Enumeration for TrueTrace hysteresis compensation availability.
     Defines the availability status of hysteresis compensation in the actuator.
     """
     
     AVAILABLE = 0
-    """Hysteresis compensation is supported and can be enabled."""
+    """TrueTrace hysteresis compensation is supported and can be enabled."""
 
     IDENTIFICATION_ERROR = 1
-    """Hysteresis compensation is supported but an identification error occurred."""
+    """TrueTrace hysteresis compensation is supported but an identification error occurred."""
 
     INVALID_FW_VERSION = 2
-    """Hysteresis compensation is not supported due to an invalid firmware version."""
+    """TrueTrace hysteresis compensation is not supported due to an invalid firmware version."""
 
     NO_POSITION_SENSOR = 3
-    """Hysteresis compensation is not supported because no position sensor is available."""
+    """TrueTrace hysteresis compensation is not supported because no position sensor is available."""
 
     INVALID_LICENSE = 4
-    """Hysteresis compensation is not supported by the device license."""
+    """TrueTrace hysteresis compensation is not supported by the device license."""
 
 
 class LicensableFeature(Enum):
@@ -160,8 +160,8 @@ class LicensableFeature(Enum):
     Defines the features in the device that require a valid license to be used.
     """
 
-    HYSTERESIS_COMPENSATION = 0
-    """Self optimizing hysteresis compensation feature."""
+    TRUE_TRACE = 0
+    """TrueTrace self-optimizing hysteresis compensation feature."""
 
 
 class ErrorCode(Enum):
@@ -227,7 +227,7 @@ class StatusFlags(IntFlag):
     NOTCH_FILTER_ON = 1 << 5
     SIGNAL_PROCESSING_ACTIVE = 1 << 7
     AMPLIFIER_CHANNELS_BRIDGED = 1 << 8
-    HYS_COMPENSATION_ERROR = 1 << 9
+    TRUE_TRACE_ERROR = 1 << 9
     TEMPERATURE_TOO_HIGH = 1 << 10
     ACTUATOR_ERROR = 1 << 11
     HARDWARE_ERROR = 1 << 12
@@ -349,7 +349,7 @@ class StatusRegister:
             f"\tNotch Filter={self.has_flag(StatusFlags.NOTCH_FILTER_ON)}\n"
             f"\tSignal Processing={self.has_flag(StatusFlags.SIGNAL_PROCESSING_ACTIVE)}\n"
             f"\tBridged Amplifier={self.has_flag(StatusFlags.AMPLIFIER_CHANNELS_BRIDGED)}\n"
-            f"\tHysteresis Compensation Error={self.has_flag(StatusFlags.HYS_COMPENSATION_ERROR)}\n"
+            f"\tTrueTrace Error={self.has_flag(StatusFlags.TRUE_TRACE_ERROR)}\n"
             f"\tTemp High={self.has_flag(StatusFlags.TEMPERATURE_TOO_HIGH)}\n"
             f"\tActuator Error={self.has_flag(StatusFlags.ACTUATOR_ERROR)}\n"
             f"\tHardware Error={self.has_flag(StatusFlags.HARDWARE_ERROR)}\n"

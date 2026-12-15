@@ -129,28 +129,28 @@ You can read or update the factors individually through `NV200Device.pid`:
 When only one argument is provided, the remaining factors stay unchanged.
 
 
-Hysteresis Compensation
+TrueTrace - hysteresis compensation
 """""""""""""""""""""""
 
-Hysteresis compensation can greatly improve tracking accuracy by reducing the effects of actuator hysteresis. The feature is controlled directly through the device interface.
+TrueTrace can greatly improve tracking accuracy by reducing the effects of actuator hysteresis. The feature is controlled directly through the device interface.
 
 To use this feature, the NV200 must run firmware version 1.2.0 or higher, the device must have a valid license installed and the connected actuator must be equipped with a position sensor.
 
-Before enabling it, you can check whether hysteresis compensation is available for the connected actuator:
+Before enabling it, you can check whether the TrueTrace hysteresis compensation is available for the connected actuator:
 
 .. code-block:: python
 
     device = await connect_to_single_device(NV200Device, TransportType.SERIAL)
 
-    availability = await device.get_hysteresis_compensation_availability()
-    print(f"Hysteresis compensation availability: {availability}")
+    availability = await device.get_true_trace_availability()
+    print(f"TrueTrace availability: {availability}")
 
     await device.set_hysteresis_compensation(True)
-    print(f"Hysteresis compensation enabled: {await device.get_hysteresis_compensation()}")
+    print(f"TrueTrace hysteresis compensation enabled: {await device.get_hysteresis_compensation()}")
 
-For supported devices, the library also provides access to the hysteresis identification routine. 
-This should be run at least once before enabling hysteresis compensation. 
-When hysteresis compensation is already enabled, the identification routine will automatically run after regular NV200 softstart.
+For supported devices, the library also provides access to the TrueTrace hysteresis identification routine. 
+This should be run at least once before enabling TrueTrace. 
+When TrueTrace is already enabled on boot, the identification routine will automatically run after regular NV200 softstart.
 
 .. code-block:: python
 
@@ -159,7 +159,7 @@ When hysteresis compensation is already enabled, the identification routine will
 
 .. note::
 
-   Hysteresis compensation requires a position sensor and a compatible firmware version (1.2.0 or higher). 
+   TrueTrace requires a position sensor, a compatible firmware version (1.2.0 or higher) and must be licensed on the device. 
    If the identification routine reports an error, try rerunning the identification routine. If the issue persists, 
    please contact piezosystem jena support for assistance.
 

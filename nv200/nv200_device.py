@@ -23,7 +23,7 @@ from nv200.shared_types import (
     TriggerInFunction,
     TriggerOutEdge,
     TriggerOutSource,
-    HysteresisCompensationAvailability,
+    TrueTraceAvailability,
 )
 from nv200.telnet_protocol import TelnetProtocol
 from nv200.serial_protocol import SerialProtocol
@@ -808,14 +808,14 @@ class NV200Device(PiezoDeviceBase):
 
     async def set_hysteresis_compensation(self, enable: bool):
         """
-        Enables or disables hysteresis compensation for the actuator.
+        Enables or disables TrueTrace hysteresis compensation for the actuator.
         """
         await self.write_value("hysen", int(enable))
 
     
     async def get_hysteresis_compensation(self) -> bool:
         """
-        Retrieves the current state of hysteresis compensation for the actuator.
+        Retrieves the current state of TrueTrace hysteresis compensation for the actuator.
         Returns True if hysteresis compensation is enabled, False otherwise.
         """
         return await self.read_int_value('hysen') == 1
@@ -823,7 +823,7 @@ class NV200Device(PiezoDeviceBase):
 
     async def start_hysteresis_identification(self):
         """
-        Starts the hysteresis identification routine for the actuator.
+        Starts the TrueTrace hysteresis identification routine for the actuator.
         The routine will run until it is stopped or completed.
         """
         await self.write_value("hysrun", 1)
@@ -831,14 +831,14 @@ class NV200Device(PiezoDeviceBase):
 
     async def stop_hysteresis_identification(self):
         """
-        Stops the hysteresis identification routine for the actuator.
+        Stops the TrueTrace hysteresis identification routine for the actuator.
         """
         await self.write_value("hysrun", 0)
 
 
     async def is_hysteresis_identification_running(self) -> bool:
         """
-        Checks if the hysteresis identification routine is currently running.
+        Checks if the TrueTrace hysteresis identification routine is currently running.
         Returns True if the routine is running, False otherwise.
         """
         return await self.read_int_value('hysrun') == 1
@@ -846,40 +846,40 @@ class NV200Device(PiezoDeviceBase):
     
     async def await_hysteresis_identification_completion(self):
         """
-        Waits for the hysteresis identification routine to complete.
+        Waits for the TrueTrace hysteresis identification routine to complete.
         This method will block until the routine is no longer running.
         """
         while await self.is_hysteresis_identification_running():
             await asyncio.sleep(0.2)  # Check every 0.2 seconds
     
 
-    async def get_hysteresis_compensation_availability(self) -> HysteresisCompensationAvailability:
+    async def get_true_trace_availability(self) -> TrueTraceAvailability:
         """
-        Checks the availability of hysteresis compensation for the device and actuator.
+        Checks the availability of TrueTrace hysteresis compensation for the device and actuator.
         """
-        # First, check if the controller is running the required firmware version for hysteresis compensation
+        # First, check if the controller is running the required firmware version for TrueTrace
         fw_version = await self.get_fw_version()
         
         required_version = (1, 2, 0)
         
         if fw_version < required_version:
-            return HysteresisCompensationAvailability.INVALID_FW_VERSION
+            return TrueTraceAvailability.INVALID_FW_VERSION
 
-        # Next, check if the correct license for hysteresis compensation is available
-        if not await self.get_licensed_feature_availability(LicensableFeature.HYSTERESIS_COMPENSATION):
-            return HysteresisCompensationAvailability.INVALID_LICENSE
+        # Next, check if the correct license for TrueTrace hysteresis compensation is available
+        if not await self.get_licensed_feature_availability(LicensableFeature.TRUE_TRACE):
+            return TrueTraceAvailability.INVALID_LICENSE
         
         # If yes, check if the actuator has a position sensor
         if not await self.has_position_sensor():
-            return HysteresisCompensationAvailability.NO_POSITION_SENSOR
+            return TrueTraceAvailability.NO_POSITION_SENSOR
         
-        # Next, check if there is any hysteresis compensation error in the status register
+        # Next, check if there is any TrueTrace error in the status register
         status_reg = await self.get_status_register()
-        if status_reg.has_flag(StatusFlags.HYS_COMPENSATION_ERROR):
-            return HysteresisCompensationAvailability.IDENTIFICATION_ERROR
+        if status_reg.has_flag(StatusFlags.TRUE_TRACE_ERROR):
+            return TrueTraceAvailability.IDENTIFICATION_ERROR
         
         # Else, all good, hysteresis compensation is available
-        return HysteresisCompensationAvailability.AVAILABLE
+        return TrueTraceAvailability.AVAILABLE
 
 
     async def get_licensed_feature_availability(self, feature: LicensableFeature) -> bool:

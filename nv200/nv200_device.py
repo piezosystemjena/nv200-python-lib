@@ -801,7 +801,7 @@ class NV200Device(PiezoDeviceBase):
     async def set_slew_rate(self, slew_rate: float):
         """
         Sets the slew rate of the device.
-        0.0000008 ... 2000.0 %ms⁄ (2000 = disabled)
+        0.0000008 ... 2000.0 %/ms (2000 = disabled)
         """
         async with self.lock:
             await self.write_value("sr", slew_rate)

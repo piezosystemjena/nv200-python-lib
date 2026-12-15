@@ -1,3 +1,4 @@
+import asyncio
 from typing import Dict, Tuple, TYPE_CHECKING
 from pathlib import Path
 import os
@@ -5,6 +6,7 @@ import configparser
 from datetime import datetime
 from nv200.device_base import PiezoDeviceBase
 from nv200.shared_types import (
+    LicensableFeature,
     PidLoopMode,
     ModulationSource,
     StatusRegister,
@@ -20,7 +22,8 @@ from nv200.shared_types import (
     PostionSensorType,
     TriggerInFunction,
     TriggerOutEdge,
-    TriggerOutSource
+    TriggerOutSource,
+    TrueTraceAvailability,
 )
 from nv200.telnet_protocol import TelnetProtocol
 from nv200.serial_protocol import SerialProtocol
@@ -65,11 +68,15 @@ class NV200Device(PiezoDeviceBase):
         "setlpf",
         "setlpon",
         "poslpf",
-        "poslpon"
+        "poslpon",
         "notchf",
         "notchon",
         "notchb",
-        "acmeasure"
+        "acmeasure",
+        "acaxis",
+        "hysen",
+        "rgver",
+        "licf",
     }
     _help_dict: dict[str, str] = {
         # General Commands
@@ -117,6 +124,8 @@ class NV200Device(PiezoDeviceBase):
         "notchb": "Notch filter bandwidth (-3dB) (1 to 10000 Hz; max = 2 * notchf)",
         "poslpon": "Enable/disable position lowpass filter (0=off, 1=on)",
         "poslpf": "Position lowpass cutoff frequency (1 to 10000 Hz)",
+        "hysen": "Enable/disable hysteresis compensation (0=off, 1=on)",
+        "hysrun": "Manually start/stop hysteresis identification routine (0=stop, 1=start)",
 
         # Arbitrary Waveform Generator
         "grun": "Start/stop AWG (0=stop, 1=start)",
@@ -464,7 +473,12 @@ class NV200Device(PiezoDeviceBase):
         detected_device.device_info['actuator_name'] = await self.get_actuator_name()
         detected_device.device_info['actuator_serial'] = await self.get_actuator_serial_number()
 
-    
+        # If supported by firmware, try to get axis as well
+        try:
+            detected_device.device_info['actuator_axis'] = await self.get_actuator_axis()
+        except Exception:
+            pass         
+
     async def set_modulation_source(self, source: ModulationSource):
         """Sets the setpoint modulation source."""
         await self.write_value("modsrc", source.value)
@@ -710,9 +724,32 @@ class NV200Device(PiezoDeviceBase):
     async def get_actuator_name(self) -> str:
         """
         Retrieves the name of the actuator that is connected to the NV200 device.
+
+        If the provided actuator name already contains the axis it will be removed. 
         """
-        return await self.read_string_value('desc')
-    
+        name = await self.read_string_value('desc')
+
+        try:
+            axis = await self.get_actuator_axis()
+        except Exception:
+            axis = None
+
+        if axis and name.endswith(f"-{axis}"):
+            return name[:-(len(axis) + 1)]  # Remove the axis and the preceding dash from the name if it already ends with it
+
+        if axis and name.endswith(f"{axis}"):
+            return name[:-(len(axis))]  # Remove the axis from the name if it already ends with it
+
+        return name
+
+    async def get_actuator_axis(self) -> str:
+        """
+        Retrieves the axis of the actuator that is connected to the NV200 device.
+
+        Only available on FW version 1.2.0 and later.
+        """
+        return await self.read_string_value('acaxis')
+
     async def get_actuator_serial_number(self) -> str:
         """
         Retrieves the serial number of the actuator that is connected to the NV200 device.
@@ -727,6 +764,16 @@ class NV200Device(PiezoDeviceBase):
         """
         name = await self.get_actuator_name()
         serial_number = await self.get_actuator_serial_number()   
+
+        try:
+            # Attempt to get the axis, but handle any exceptions gracefully
+            axis = await self.get_actuator_axis()
+        except Exception:
+            axis = None
+        
+        if axis:
+            return f"{name} ({axis}) #{serial_number}"
+
         return f"{name} #{serial_number}"
     
     async def get_actuator_sensor_type(self) -> PostionSensorType:
@@ -754,10 +801,112 @@ class NV200Device(PiezoDeviceBase):
     async def set_slew_rate(self, slew_rate: float):
         """
         Sets the slew rate of the device.
-        0.0000008 ... 2000.0 %ms⁄ (2000 = disabled)
+        0.0000008 ... 2000.0 %/ms (2000 = disabled)
         """
         async with self.lock:
             await self.write_value("sr", slew_rate)
+
+    async def set_hysteresis_compensation(self, enable: bool):
+        """
+        Enables or disables TrueTrace hysteresis compensation for the actuator.
+        """
+        await self.write_value("hysen", int(enable))
+
+    
+    async def get_hysteresis_compensation(self) -> bool:
+        """
+        Retrieves the current state of TrueTrace hysteresis compensation for the actuator.
+        Returns True if hysteresis compensation is enabled, False otherwise.
+        """
+        return await self.read_int_value('hysen') == 1
+
+
+    async def start_hysteresis_identification(self):
+        """
+        Starts the TrueTrace hysteresis identification routine for the actuator.
+        The routine will run until it is stopped or completed.
+        """
+        await self.write_value("hysrun", 1)
+
+
+    async def stop_hysteresis_identification(self):
+        """
+        Stops the TrueTrace hysteresis identification routine for the actuator.
+        """
+        await self.write_value("hysrun", 0)
+
+
+    async def is_hysteresis_identification_running(self) -> bool:
+        """
+        Checks if the TrueTrace hysteresis identification routine is currently running.
+        Returns True if the routine is running, False otherwise.
+        """
+        return await self.read_int_value('hysrun') == 1
+    
+    
+    async def await_hysteresis_identification_completion(self):
+        """
+        Waits for the TrueTrace hysteresis identification routine to complete.
+        This method will block until the routine is no longer running.
+        """
+        while await self.is_hysteresis_identification_running():
+            await asyncio.sleep(0.2)  # Check every 0.2 seconds
+    
+
+    async def get_true_trace_availability(self) -> TrueTraceAvailability:
+        """
+        Checks the availability of TrueTrace hysteresis compensation for the device and actuator.
+        """
+        # First, check if the controller is running the required firmware version for TrueTrace
+        fw_version = await self.get_fw_version()
+        
+        required_version = (1, 2, 0)
+        
+        if fw_version < required_version:
+            return TrueTraceAvailability.INVALID_FW_VERSION
+
+        # Next, check if the correct license for TrueTrace hysteresis compensation is available
+        if not await self.get_licensed_feature_availability(LicensableFeature.TRUE_TRACE):
+            return TrueTraceAvailability.INVALID_LICENSE
+        
+        # If yes, check if the actuator has a position sensor
+        if not await self.has_position_sensor():
+            return TrueTraceAvailability.NO_POSITION_SENSOR
+        
+        # Next, check if there is any TrueTrace error in the status register
+        status_reg = await self.get_status_register()
+        if status_reg.has_flag(StatusFlags.TRUE_TRACE_ERROR):
+            return TrueTraceAvailability.IDENTIFICATION_ERROR
+        
+        # Else, all good, hysteresis compensation is available
+        return TrueTraceAvailability.AVAILABLE
+
+
+    async def get_licensed_feature_availability(self, feature: LicensableFeature) -> bool:
+        """
+        Checks if the installed device license allows the use of the specified feature.
+
+        Args:
+            feature (LicensableFeature): The feature to check for availability.
+
+        Returns:
+            bool: True if the feature is available, False otherwise.
+        """
+        # Get feature bit array from device
+        feature_bits = ""
+
+        try:
+            feature_bits = await self.read_string_value('licf')
+        except Exception:
+            # If feature bits cannot be read, the feature is not available
+            return False
+
+        # For each bit, check if the corresponding feature is enabled in the license
+        for i, bit in enumerate(feature_bits):
+            if i == feature.value and bit == '1':
+                return True
+
+        return False
 
 
     async def default_actuator_export_filename(self) -> str:
@@ -791,7 +940,8 @@ class NV200Device(PiezoDeviceBase):
             "notchon",
             "poslpon",
             "poslpf",
-            "pcf"
+            "pcf",
+            "hysen"
         ]
         return await self.backup_parameters(export_keys)
 
@@ -853,6 +1003,7 @@ class NV200Device(PiezoDeviceBase):
             "poslpon",
             "poslpf",
             "pcf",
+            "hysen"
         }
 
         file = DeviceParamFile.read(Path(filepath), allowed_keys=import_keys)
@@ -899,3 +1050,23 @@ class NV200Device(PiezoDeviceBase):
             CtrlMode: The current control mode.
         """
         return CtrlMode(await self.read_int_value('ctrlmode'))
+    
+    async def get_fw_version_str(self) -> str:
+        """
+        Retrieves the firmware version of the device.
+
+        Returns:
+            str: The firmware version as a string.
+        """
+        return await self.read_string_value('rgver')
+
+    async def get_fw_version(self) -> Tuple[int, int, int]:
+        """
+        Retrieves the firmware version of the device as a tuple of integers.
+
+        Returns:
+            Tuple[int, int, int]: The firmware version as (major, minor, patch).
+        """
+        version_str = await self.get_fw_version_str()
+        return tuple(map(int, version_str.split('.')))
+    

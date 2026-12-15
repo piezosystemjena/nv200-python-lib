@@ -132,6 +132,38 @@ class CtrlMode(Enum):
     """ILC Feedback Mode: Combines feedback with learned feedforward for improved performance."""
 
 
+class TrueTraceAvailability(Enum):
+    """
+    Enumeration for TrueTrace hysteresis compensation availability.
+    Defines the availability status of hysteresis compensation in the actuator.
+    """
+    
+    AVAILABLE = 0
+    """TrueTrace hysteresis compensation is supported and can be enabled."""
+
+    IDENTIFICATION_ERROR = 1
+    """TrueTrace hysteresis compensation is supported but an identification error occurred."""
+
+    INVALID_FW_VERSION = 2
+    """TrueTrace hysteresis compensation is not supported due to an invalid firmware version."""
+
+    NO_POSITION_SENSOR = 3
+    """TrueTrace hysteresis compensation is not supported because no position sensor is available."""
+
+    INVALID_LICENSE = 4
+    """TrueTrace hysteresis compensation is not supported by the device license."""
+
+
+class LicensableFeature(Enum):
+    """
+    Enumeration for Licensable Features.
+    Defines the features in the device that require a valid license to be used.
+    """
+
+    TRUE_TRACE = 0
+    """TrueTrace self-optimizing hysteresis compensation feature."""
+
+
 class ErrorCode(Enum):
     """
     ErrorCode(Enum):
@@ -195,6 +227,7 @@ class StatusFlags(IntFlag):
     NOTCH_FILTER_ON = 1 << 5
     SIGNAL_PROCESSING_ACTIVE = 1 << 7
     AMPLIFIER_CHANNELS_BRIDGED = 1 << 8
+    TRUE_TRACE_ERROR = 1 << 9
     TEMPERATURE_TOO_HIGH = 1 << 10
     ACTUATOR_ERROR = 1 << 11
     HARDWARE_ERROR = 1 << 12
@@ -307,20 +340,23 @@ class StatusRegister:
         
         :return: A formatted string showing the status register details.
         """
-        return (f"StatusRegister(value={self.value:#06x}):\n"
-                f"\tActuator Connected={self.has_flag(StatusFlags.ACTUATOR_CONNECTED)}\n"
-                f"\tSensor={StatusFlags.get_sensor_type(self.value)}\n"
-                f"\tClosed Loop Mode={self.has_flag(StatusFlags.CLOSED_LOOP_MODE)}\n"
-                f"\tLow Pass Filter={self.has_flag(StatusFlags.LOW_PASS_FILTER_ON)}\n"
-                f"\tNotch Filter={self.has_flag(StatusFlags.NOTCH_FILTER_ON)}\n"
-                f"\tSignal Processing={self.has_flag(StatusFlags.SIGNAL_PROCESSING_ACTIVE)}\n"
-                f"\tBridged Amplifier={self.has_flag(StatusFlags.AMPLIFIER_CHANNELS_BRIDGED)}\n"
-                f"\tTemp High={self.has_flag(StatusFlags.TEMPERATURE_TOO_HIGH)}\n"
-                f"\tActuator Error={self.has_flag(StatusFlags.ACTUATOR_ERROR)}\n"
-                f"\tHardware Error={self.has_flag(StatusFlags.HARDWARE_ERROR)}\n"
-                f"\tI2C Error={self.has_flag(StatusFlags.I2C_ERROR)}\n"
-                f"\tLower Limit Reached={self.has_flag(StatusFlags.LOWER_CONTROL_LIMIT_REACHED)}\n"
-                f"\tUpper Limit Reached={self.has_flag(StatusFlags.UPPER_CONTROL_LIMIT_REACHED)}")
+        return (
+            f"StatusRegister(value={self.value:#06x}):\n"
+            f"\tActuator Connected={self.has_flag(StatusFlags.ACTUATOR_CONNECTED)}\n"
+            f"\tSensor={StatusFlags.get_sensor_type(self.value)}\n"
+            f"\tClosed Loop Mode={self.has_flag(StatusFlags.CLOSED_LOOP_MODE)}\n"
+            f"\tLow Pass Filter={self.has_flag(StatusFlags.LOW_PASS_FILTER_ON)}\n"
+            f"\tNotch Filter={self.has_flag(StatusFlags.NOTCH_FILTER_ON)}\n"
+            f"\tSignal Processing={self.has_flag(StatusFlags.SIGNAL_PROCESSING_ACTIVE)}\n"
+            f"\tBridged Amplifier={self.has_flag(StatusFlags.AMPLIFIER_CHANNELS_BRIDGED)}\n"
+            f"\tTrueTrace Error={self.has_flag(StatusFlags.TRUE_TRACE_ERROR)}\n"
+            f"\tTemp High={self.has_flag(StatusFlags.TEMPERATURE_TOO_HIGH)}\n"
+            f"\tActuator Error={self.has_flag(StatusFlags.ACTUATOR_ERROR)}\n"
+            f"\tHardware Error={self.has_flag(StatusFlags.HARDWARE_ERROR)}\n"
+            f"\tI2C Error={self.has_flag(StatusFlags.I2C_ERROR)}\n"
+            f"\tLower Limit Reached={self.has_flag(StatusFlags.LOWER_CONTROL_LIMIT_REACHED)}\n"
+            f"\tUpper Limit Reached={self.has_flag(StatusFlags.UPPER_CONTROL_LIMIT_REACHED)}\n"
+        )
 
 
 class DeviceError(Exception):
@@ -423,6 +459,40 @@ class DetectedDevice:
     device_id: Optional[str] = None  # Unique identifier for the device, if available
     device_info: Dict[str, str] = field(default_factory=dict)
     
+    def _get_device_info_str(device_info: Dict[str, str]) -> str:
+        """
+        Helper method to format the device_info dictionary into a string representation.
+
+        Args:
+            device_info (Dict[str, str]): A dictionary containing additional information about the device.
+
+        Returns:
+            str: A formatted string representation of the device_info dictionary.
+        """
+        if not device_info:
+            return ""
+        
+        name = device_info.get("actuator_name", None)
+        axis = device_info.get("actuator_axis", None)
+        serial = device_info.get("actuator_serial", None)
+
+        output = ""
+
+        if name:
+            output += name
+        
+        if name and axis:
+            output += f" ({axis})"
+
+        if serial and output:
+            output += f" #{serial}"
+
+        if serial and not output:
+            output += f"#{serial}"
+
+        return output
+
+
     def __str__(self):
         """
         Returns a string representation of the transport type, capitalized.
@@ -435,9 +505,9 @@ class DetectedDevice:
             result += f" - {self.device_id}"
 
         if self.device_info:
-            return f"{result} - {self.device_info}"
-        else:
-            return result
+            result += f" - {DetectedDevice._get_device_info_str(self.device_info)}"
+
+        return result
 
     
 
